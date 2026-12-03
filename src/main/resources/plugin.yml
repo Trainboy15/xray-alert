@@ -8,8 +8,8 @@ authors: [Trainboy15]
 commands:
   xrayalert:
     description: XrayAlert command
-    usage: /xrayalert <reload> OR /xrayalert history <player>
-    permission: xrayalerts.admin
+    usage: /xrayalert <reload|history>
+    permission: xrayalerts.admin;xrayalerts.history
 
 permissions:
   xrayalerts.alert:

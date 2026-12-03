@@ -46,4 +46,30 @@ public class Log {
             }
         });
     }
+    public void getPlayerLogs(String targetPlayer, int limit, java.util.function.Consumer<java.util.List<String>> callback) {
+    Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        Path logPath = plugin.getDataFolder().toPath().resolve("violations.log");
+        java.util.List<String> matches = new java.util.ArrayList<>();
+
+        if (Files.exists(logPath)) {
+            try {
+                java.util.List<String> allLines = Files.readAllLines(logPath);
+                String lowerTarget = targetPlayer.toLowerCase();
+
+                for (int i = allLines.size() - 1; i >= 0 && matches.size() < limit; i--) {
+                    String line = allLines.get(i);
+                    if (line.toLowerCase().contains(lowerTarget)) {
+                        matches.add(line);
+                    }
+                }
+            } catch (IOException e) {
+                plugin.getLogger().severe("Could not read violations.log!");
+                e.printStackTrace();
+            }
+        }
+
+        Bukkit.getScheduler().runTask(plugin, () -> callback.accept(matches));
+    });
+}
+
 }

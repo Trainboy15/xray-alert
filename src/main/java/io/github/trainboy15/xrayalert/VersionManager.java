@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /**
  * Manages Minecraft version detection and provides version-specific ore lists.
- * Supports Minecraft versions 1.8 through 1.21.
+ * Supports Minecraft versions 1.8 through 1.21+.
  */
 public class VersionManager {
 
@@ -19,185 +19,104 @@ public class VersionManager {
 
     public VersionManager() {
         this.serverVersion = Bukkit.getServer().getVersion();
-        this.detectedVersion = parseVersion(serverVersion);
+        this.detectedVersion = parseVersion(Bukkit.getBukkitVersion(), serverVersion);
     }
 
-    /**
-     * Parses the server version string to extract the major and minor version numbers.
-     *
-     * @param versionString the server version string (e.g., "git-Spigot-1234567-1.18.2")
-     * @return a MinecraftVersion object representing the detected version
-     */
-    private MinecraftVersion parseVersion(String versionString) {
-        // Extract version from string like "git-Spigot-xxxxx-1.18.2"
-        Pattern pattern = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
-        Matcher matcher = pattern.matcher(versionString);
-
-        if (matcher.find()) {
-            int major = Integer.parseInt(matcher.group(1));
-            int minor = Integer.parseInt(matcher.group(2));
-            int patch = matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0;
-            return new MinecraftVersion(major, minor, patch);
+    private MinecraftVersion parseVersion(String bukkitVersion, String fullVersion) {
+        // Bukkit.getBukkitVersion() reliably starts with "1.20.4-R0.1-SNAPSHOT"
+        Pattern bukkitPattern = Pattern.compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+        Matcher bukkitMatcher = bukkitPattern.matcher(bukkitVersion);
+        if (bukkitMatcher.find()) {
+            return extractVersion(bukkitMatcher);
         }
 
-        // Default to 1.18.2 if parsing fails
+        // Fallback to "(MC: 1.20.4)" inside getServer().getVersion()
+        Pattern mcPattern = Pattern.compile("\\(MC:\\s*(\\d+)\\.(\\d+)(?:\\.(\\d+))?\\)");
+        Matcher mcMatcher = mcPattern.matcher(fullVersion);
+        if (mcMatcher.find()) {
+            return extractVersion(mcMatcher);
+        }
+
         return new MinecraftVersion(1, 18, 2);
     }
 
-    /**
-     * Gets the set of ore materials that should be monitored for this server version.
-     *
-     * @return a Set of Material objects representing ores to monitor
-     */
+    private MinecraftVersion extractVersion(Matcher matcher) {
+        int major = Integer.parseInt(matcher.group(1));
+        int minor = Integer.parseInt(matcher.group(2));
+        int patch = matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0;
+        return new MinecraftVersion(major, minor, patch);
+    }
+
     public Set<Material> getMonitoredOres() {
         int major = detectedVersion.major;
         int minor = detectedVersion.minor;
 
         if (major < 1 || (major == 1 && minor < 8)) {
-            // Not supported
             return EnumSet.noneOf(Material.class);
-        } else if (major == 1 && minor < 13) {
-            // MC 1.8 - 1.12: Pre-flattening
-            return getOres_1_8_to_1_12();
-        } else if (major == 1 && minor == 13) {
-            // MC 1.13: Flattening update
-            return getOres_1_13();
-        } else if (major == 1 && minor < 17) {
-            // MC 1.14 - 1.16
-            return getOres_1_14_to_1_16();
-        } else if (major == 1 && minor == 17) {
-            // MC 1.17: Caves & Cliffs Part 1 (copper ore)
-            return getOres_1_17();
-        } else if (major == 1 && minor == 18) {
-            // MC 1.18+: Caves & Cliffs Part 2 (deepslate ores)
-            return getOres_1_18_plus();
-        } else if (major > 1 || (major == 1 && minor > 18)) {
-            // MC 1.19 - 1.21 and beyond: Use 1.18+ ore list
-            return getOres_1_18_plus();
         }
 
-        return EnumSet.noneOf(Material.class);
-    }
+        Set<Material> ores = EnumSet.noneOf(Material.class);
 
-    /**
-     * Minecraft 1.8 - 1.12: Pre-flattening era
-     */
-    private Set<Material> getOres_1_8_to_1_12() {
-        Set<Material> ores = EnumSet.of(
-                Material.COAL_ORE,
-                Material.IRON_ORE,
-                Material.GOLD_ORE,
-                Material.DIAMOND_ORE,
-                Material.EMERALD_ORE,
-                Material.LAPIS_ORE,
-                Material.REDSTONE_ORE
+        // Base ores present in all versions (1.8+)
+        addAllIfPresent(ores,
+                "COAL_ORE",
+                "IRON_ORE",
+                "GOLD_ORE",
+                "DIAMOND_ORE",
+                "EMERALD_ORE",
+                "LAPIS_ORE",
+                "REDSTONE_ORE"
         );
 
-        // Quartz ore was named QUARTZ_ORE before flattening and NETHER_QUARTZ_ORE after.
-        addIfPresent(ores, "QUARTZ_ORE", "NETHER_QUARTZ_ORE");
+        if (major == 1 && minor < 13) {
+            // 1.8 - 1.12 legacy material names
+            addAllIfPresent(ores, "QUARTZ_ORE", "GLOWING_REDSTONE_ORE");
+            return ores;
+        }
+
+        // 1.13+ Flattening name for Nether Quartz Ore
+        addAllIfPresent(ores, "NETHER_QUARTZ_ORE");
+
+        if (major > 1 || minor >= 16) {
+            // 1.16+ Nether Update ores
+            addAllIfPresent(ores, "NETHER_GOLD_ORE", "ANCIENT_DEBRIS");
+        }
+
+        if (major > 1 || minor >= 17) {
+            // 1.17+ Caves & Cliffs ores (Copper + Deepslate variants)
+            addAllIfPresent(ores,
+                    "COPPER_ORE",
+                    "DEEPSLATE_COAL_ORE",
+                    "DEEPSLATE_IRON_ORE",
+                    "DEEPSLATE_COPPER_ORE",
+                    "DEEPSLATE_GOLD_ORE",
+                    "DEEPSLATE_REDSTONE_ORE",
+                    "DEEPSLATE_EMERALD_ORE",
+                    "DEEPSLATE_LAPIS_ORE",
+                    "DEEPSLATE_DIAMOND_ORE"
+            );
+        }
+
         return ores;
     }
 
-    private void addIfPresent(Set<Material> target, String... names) {
+    private void addAllIfPresent(Set<Material> target, String... names) {
         for (String name : names) {
             Material material = Material.getMaterial(name);
             if (material != null) {
                 target.add(material);
-                return;
             }
         }
     }
 
-    /**
-     * Minecraft 1.13: The Flattening (block data restructure)
-     */
-    private Set<Material> getOres_1_13() {
-        return EnumSet.of(
-                Material.COAL_ORE,
-                Material.IRON_ORE,
-                Material.GOLD_ORE,
-                Material.DIAMOND_ORE,
-                Material.EMERALD_ORE,
-                Material.LAPIS_ORE,
-                Material.REDSTONE_ORE,
-                Material.NETHER_QUARTZ_ORE
-        );
-    }
-
-    /**
-     * Minecraft 1.14 - 1.16: Pre-Caves & Cliffs
-     */
-    private Set<Material> getOres_1_14_to_1_16() {
-        return EnumSet.of(
-                Material.COAL_ORE,
-                Material.IRON_ORE,
-                Material.GOLD_ORE,
-                Material.DIAMOND_ORE,
-                Material.EMERALD_ORE,
-                Material.LAPIS_ORE,
-                Material.REDSTONE_ORE,
-                Material.NETHER_QUARTZ_ORE,
-                Material.NETHER_GOLD_ORE  // Added in 1.16
-        );
-    }
-
-    /**
-     * Minecraft 1.17: Caves & Cliffs Part 1 (adds copper ore)
-     */
-    private Set<Material> getOres_1_17() {
-        Set<Material> ores = getOres_1_14_to_1_16();
-        ores.add(Material.COPPER_ORE);
-        return ores;
-    }
-
-    /**
-     * Minecraft 1.18+: Caves & Cliffs Part 2 (deepslate ores)
-     */
-    private Set<Material> getOres_1_18_plus() {
-        return EnumSet.of(
-                Material.COAL_ORE,
-                Material.DEEPSLATE_COAL_ORE,
-                Material.IRON_ORE,
-                Material.DEEPSLATE_IRON_ORE,
-                Material.COPPER_ORE,
-                Material.DEEPSLATE_COPPER_ORE,
-                Material.GOLD_ORE,
-                Material.DEEPSLATE_GOLD_ORE,
-                Material.REDSTONE_ORE,
-                Material.DEEPSLATE_REDSTONE_ORE,
-                Material.EMERALD_ORE,
-                Material.DEEPSLATE_EMERALD_ORE,
-                Material.LAPIS_ORE,
-                Material.DEEPSLATE_LAPIS_ORE,
-                Material.DIAMOND_ORE,
-                Material.DEEPSLATE_DIAMOND_ORE,
-                Material.NETHER_GOLD_ORE,
-                Material.NETHER_QUARTZ_ORE,
-                Material.ANCIENT_DEBRIS
-        );
-    }
-
-    /**
-     * Returns the detected Minecraft version.
-     */
     public MinecraftVersion getDetectedVersion() {
         return detectedVersion;
     }
 
-    /**
-     * Returns the full server version string.
-     */
     public String getServerVersion() {
         return serverVersion;
     }
 
-    /**
-     * Checks if the server version is at least the specified major and minor version.
-     *
-     * @param major the major version number
-     * @param minor the minor version number
-     * @return true if the server version is >= specified version
-     */
     public boolean isVersionAtLeast(int major, int minor) {
         if (detectedVersion.major > major) {
             return true;
@@ -208,9 +127,6 @@ public class VersionManager {
         return false;
     }
 
-    /**
-     * Internal class to represent a Minecraft version.
-     */
     public static class MinecraftVersion {
         public final int major;
         public final int minor;
