@@ -8,7 +8,7 @@ authors: [Trainboy15]
 commands:
   xrayalert:
     description: XrayAlert command
-    usage: /xrayalert <reload>
+    usage: /xrayalert <reload> OR /xrayalert history <player>
     permission: xrayalerts.admin
 
 permissions:
@@ -21,3 +21,6 @@ permissions:
   xrayalerts.bypass:
     description: Bypass xray detection (will not be monitored)
     default: false
+  xrayalerts.history:
+    description: Allows viewing player XrayAlert history
+    default: op

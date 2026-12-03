@@ -12,6 +12,7 @@ public class XrayAlert extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        saveResource("violations.log", false);
 
         versionManager = new VersionManager();
         oreTracker = new OreTracker(this);
@@ -21,6 +22,11 @@ public class XrayAlert extends JavaPlugin {
         XrayAlertCommand commandExecutor = new XrayAlertCommand(this);
         getCommand("xrayalert").setExecutor(commandExecutor);
         getCommand("xrayalert").setTabCompleter(commandExecutor);
+        XrayAlertCommand xrayCommand = new XrayAlertCommand(this);
+        if (getCommand("xrayalert") != null) {
+            getCommand("xrayalert").setExecutor(xrayCommand);
+            getCommand("xrayalert").setTabCompleter(xrayCommand);
+        }
 
         getLogger().info("XrayAlert v" + getDescription().getVersion() + " enabled.");
         getLogger().info("Running on Minecraft " + versionManager.getDetectedVersion());

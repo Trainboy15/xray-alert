@@ -2,6 +2,7 @@ package io.github.trainboy15.xrayalert.listeners;
 
 import io.github.trainboy15.xrayalert.OreTracker;
 import io.github.trainboy15.xrayalert.XrayAlert;
+import io.github.trainboy15.xrayalert.Log;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -16,10 +17,12 @@ public class BlockBreakListener implements Listener {
 
     private final XrayAlert plugin;
     private final Set<Material> monitoredOres;
+    private final Log log; 
 
     public BlockBreakListener(XrayAlert plugin) {
         this.plugin = plugin;
         this.monitoredOres = plugin.getVersionManager().getMonitoredOres();
+        this.log = new Log(plugin);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -69,6 +72,10 @@ public class BlockBreakListener implements Listener {
                 .filter(p -> p.hasPermission("xrayalerts.alert"))
                 .forEach(p -> p.sendMessage(message));
 
+        log.logToFile(ChatColor.stripColor(message));
+
         plugin.getLogger().info(ChatColor.stripColor(message));
+
+
     }
 }
